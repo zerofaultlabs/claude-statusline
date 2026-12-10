@@ -137,9 +137,10 @@ now=$(date +%s)
 
 # ---- Plan or API billing ----------------------------------------------------------------------------------------
 # Rate limits are account-wide, but a new session does not report them until its first response. Remember the last
-# values and reuse any whose reset time has not passed. A marker outside the pruned state dir records that this
-# account has ever reported limits, which is how "auto" tells a plan from straight API keys.
-rl="$sd/ratelimits" seen="$HOME/.claude/statusline-seen-limits"
+# values and reuse any whose reset time has not passed. They are kept per config dir, since each CLAUDE_CONFIG_DIR
+# can be signed in to a different account and the state dir may be shared between them. A marker outside the pruned
+# state dir records that this account has ever reported limits, which is how "auto" tells a plan from straight API keys.
+rl="$sd/ratelimits-$(basename "${CLAUDE_CONFIG_DIR:-$HOME/.claude}")" seen="$HOME/.claude/statusline-seen-limits"
 if [ -n "$five$seven" ]; then
     mkdir -p "$sd"
     printf '%s|%s|%s|%s\n' "$five" "$five_reset" "$seven" "$seven_reset" > "$rl"
