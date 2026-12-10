@@ -137,18 +137,21 @@ now=$(date +%s)
 
 # ---- Plan or API billing ----------------------------------------------------------------------------------------
 # Rate limits are account-wide, but a new session does not report them until its first response. Remember the last
-# values and reuse any whose reset time has not passed. They are kept per config dir, since each CLAUDE_CONFIG_DIR
-# can be signed in to a different account and the state dir may be shared between them. A marker outside the pruned
-# state dir records that this account has ever reported limits, which is how "auto" tells a plan from straight API keys.
+# values and reuse any whose reset time has not passed, each window on its own, since a session can report one window
+# and not the other. They are kept per config dir, since each CLAUDE_CONFIG_DIR can be signed in to a different
+# account and the state dir may be shared between them. A marker outside the pruned state dir records that this
+# account has ever reported limits, which is how "auto" tells a plan from straight API keys.
 rl="$sd/ratelimits-$(basename "${CLAUDE_CONFIG_DIR:-$HOME/.claude}")" seen="$HOME/.claude/statusline-seen-limits"
-if [ -n "$five$seven" ]; then
+reported="$five$seven"
+if [ -f "$rl" ]; then
+    IFS='|' read -r c5 c5r c7 c7r < "$rl"
+    [ -z "$five" ] && [[ "$c5r" =~ ^[0-9]+$ ]] && [ "$c5r" -gt "$now" ] && [ -n "$c5" ] && five=$c5 five_reset=$c5r
+    [ -z "$seven" ] && [[ "$c7r" =~ ^[0-9]+$ ]] && [ "$c7r" -gt "$now" ] && [ -n "$c7" ] && seven=$c7 seven_reset=$c7r
+fi
+if [ -n "$reported" ]; then
     mkdir -p "$sd"
     printf '%s|%s|%s|%s\n' "$five" "$five_reset" "$seven" "$seven_reset" > "$rl"
     [ -f "$seen" ] || : > "$seen"
-elif [ -f "$rl" ]; then
-    IFS='|' read -r c5 c5r c7 c7r < "$rl"
-    [[ "$c5r" =~ ^[0-9]+$ ]] && [ "$c5r" -gt "$now" ] && [ -n "$c5" ] && five=$c5 five_reset=$c5r
-    [[ "$c7r" =~ ^[0-9]+$ ]] && [ "$c7r" -gt "$now" ] && [ -n "$c7" ] && seven=$c7 seven_reset=$c7r
 fi
 api=false
 case "$BILLING" in
